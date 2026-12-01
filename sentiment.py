@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import csv
 import math
+import random
 import re
 from collections import Counter, defaultdict
 from pathlib import Path
@@ -87,8 +88,13 @@ class NaiveBayesSentiment:
 
 
 def split_by_label(
-    reviews: list[tuple[str, str]], test_fraction: float = 0.2
+    reviews: list[tuple[str, str]], test_fraction: float = 0.2, seed: int = 13
 ) -> tuple[list[tuple[str, str]], list[tuple[str, str]]]:
+    """Shuffle each label with a fixed seed, then hold out its last slice.
+
+    Shuffling matters: the dataset is grouped by theme, so taking the tail
+    without shuffling would test on vocabulary the model never saw.
+    """
     groups: dict[str, list[tuple[str, str]]] = defaultdict(list)
     for review in reviews:
         groups[review[1]].append(review)
@@ -96,11 +102,13 @@ def split_by_label(
     training: list[tuple[str, str]] = []
     testing: list[tuple[str, str]] = []
     for group in groups.values():
-        test_count = max(1, round(len(group) * test_fraction))
-        if len(group) <= test_count:
+        shuffled = list(group)
+        random.Random(seed).shuffle(shuffled)
+        test_count = max(1, round(len(shuffled) * test_fraction))
+        if len(shuffled) <= test_count:
             raise ValueError("Each label needs more examples than the test set size.")
-        training.extend(group[:-test_count])
-        testing.extend(group[-test_count:])
+        training.extend(shuffled[:-test_count])
+        testing.extend(shuffled[-test_count:])
     return training, testing
 
 

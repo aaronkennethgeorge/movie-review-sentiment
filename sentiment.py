@@ -62,15 +62,16 @@ class NaiveBayesSentiment:
         if not self.labels or not self.vocabulary:
             raise ValueError("Fit the model before making predictions.")
 
-        tokens = tokenize(text)
+        tokens = [token for token in tokenize(text) if token in self.vocabulary]
+        if not tokens:
+            raise ValueError("none of those words appear in the training reviews")
+
         vocabulary_size = len(self.vocabulary)
         scores: dict[str, float] = {}
         for label in self.labels:
             score = math.log(self.document_counts[label] / self.total_documents)
             denominator = self.total_words[label] + self.alpha * vocabulary_size
             for token in tokens:
-                if token not in self.vocabulary:
-                    continue
                 count = self.word_counts[label][token]
                 score += math.log((count + self.alpha) / denominator)
             scores[label] = score
@@ -106,7 +107,13 @@ def split_by_label(
 def evaluate(reviews: list[tuple[str, str]]) -> float:
     training, testing = split_by_label(reviews)
     model = NaiveBayesSentiment().fit(training)
-    correct = sum(model.predict(text)[0] == label for text, label in testing)
+    correct = 0
+    for text, label in testing:
+        try:
+            predicted, _ = model.predict(text)
+        except ValueError:
+            continue  # no words in common with the training set counts as a miss
+        correct += predicted == label
     accuracy = correct / len(testing)
     print(f"Holdout accuracy: {correct}/{len(testing)} ({accuracy:.0%})")
     print(f"Training reviews: {len(training)} | Test reviews: {len(testing)}")
@@ -120,11 +127,15 @@ def main() -> None:
     args = parser.parse_args()
 
     reviews = load_reviews()
-    if args.evaluate or not args.text:
+    if args.evaluate or args.text is None:
         evaluate(reviews)
-    if args.text:
+    if args.text is not None:
         model = NaiveBayesSentiment().fit(reviews)
-        label, confidence = model.predict(args.text)
+        try:
+            label, confidence = model.predict(args.text)
+        except ValueError as error:
+            print(f"Cannot classify that review: {error}.")
+            return
         print(f"Prediction: {label} ({confidence:.0%} model confidence)")
 
 

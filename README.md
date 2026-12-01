@@ -11,7 +11,7 @@ python sentiment.py --evaluate
 python sentiment.py --text "The story was charming and the cast was wonderful."
 ```
 
-Run the script without arguments to see the holdout evaluation. The model uses a fixed 20% holdout from each label so the result is repeatable. It then trains on the full sample corpus when you pass `--text`.
+Run the script without arguments to see the holdout evaluation. The model uses a fixed 20% holdout from each label so the result is repeatable. It then trains on the full sample corpus when you pass `--text`. If a review shares no words with the sample corpus, the script says so instead of guessing a label from the class priors alone.
 
 ## How it works
 
